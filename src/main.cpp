@@ -77,7 +77,7 @@ namespace {
 
     CCParticleSystemQuad* makeParticles(ccColor3B color, bool stream) {
         const int total = stream ? 80 : 40;
-        auto p = CCParticleSystemQuad::createWithTotalParticles(total);
+        auto p = CCParticleSystemQuad::createWithTotalParticles(total, false);
         if (!p) return nullptr;
 
         p->setTexture(squareTexture());
