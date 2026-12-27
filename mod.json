@@ -1,18 +1,14 @@
 {
-	"geode": "6.0.0",
-	"gd": {
-		"win": "2.2091",
-		"android": "2.2091",
-		"mac": "2.2091"
-	},
-	"id": "razaksmileid.effect-preview",
-	"name": "Effect Preview",
-	"version": "v0.3.0",
-	"developer": "RazakSmileID",
-	"description": "Preview the effects of pads, orbs and portals right in the editor with the <cy>Effect Preview</c> button. <cr>Early test version.</c>",
-	"tags": [
-		"editor",
-		"utility",
-		"interface"
-	]
+  "geode": "6.0.0",
+  "gd": {
+    "win": "2.2091",
+    "android": "2.2091",
+    "mac": "2.2091"
+  },
+  "id": "razaksmileid.effect-preview",
+  "name": "Effect Preview",
+  "version": "v0.4.0-dev",
+  "developer": "RazakSmileID",
+  "description": "Manually preview native shine and cached particle effects for one selected object in the editor.",
+  "tags": ["editor", "utility", "interface"]
 }
