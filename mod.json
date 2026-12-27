@@ -7,8 +7,12 @@
   },
   "id": "razaksmileid.effect-preview",
   "name": "Effect Preview",
-  "version": "v0.4.0-dev",
+  "version": "v0.4.0",
   "developer": "RazakSmileID",
   "description": "Manually preview native shine and cached particle effects for one selected object in the editor.",
-  "tags": ["editor", "utility", "interface"]
+  "tags": [
+    "editor",
+    "utility",
+    "interface"
+  ]
 }
