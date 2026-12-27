@@ -2,8 +2,132 @@
 #include <Geode/modify/EditorUI.hpp>
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 
 using namespace geode::prelude;
+
+namespace {
+    struct Look {
+        ccColor3B color;
+        bool stream; // false = ledakan sekali (pad/orb), true = aliran terus (portal)
+    };
+
+    // warna dan jenis efek perkiraan berdasarkan ID objek
+    Look lookFor(int id) {
+        switch (id) {
+            // pad
+            case 35:   return {{255, 255, 0}, false};     // kuning
+            case 140:  return {{255, 90, 255}, false};    // pink
+            case 1332: return {{255, 60, 60}, false};     // merah
+            case 67:   return {{0, 170, 255}, false};     // biru (gravitasi)
+            case 3005: return {{170, 60, 255}, false};    // spider
+            // orb
+            case 36:   return {{255, 255, 0}, false};
+            case 141:  return {{255, 90, 255}, false};
+            case 1333: return {{255, 60, 60}, false};
+            case 84:   return {{0, 170, 255}, false};
+            case 1022: return {{0, 255, 70}, false};      // hijau
+            case 1330: return {{120, 120, 160}, false};   // hitam
+            case 1704: return {{0, 255, 100}, false};     // dash hijau
+            case 1751: return {{255, 90, 255}, false};    // dash pink
+            case 3004: return {{170, 60, 255}, false};    // spider
+            // portal gravitasi
+            case 10:   return {{0, 200, 255}, true};
+            case 11:   return {{255, 255, 0}, true};
+            // portal mode
+            case 12:   return {{0, 255, 100}, true};      // cube
+            case 13:   return {{255, 70, 255}, true};     // ship
+            case 47:   return {{255, 60, 60}, true};      // ball
+            case 111:  return {{255, 160, 0}, true};      // ufo
+            case 660:  return {{0, 255, 255}, true};      // wave
+            case 745:  return {{220, 220, 220}, true};    // robot
+            case 1331: return {{170, 60, 255}, true};     // spider
+            case 1933: return {{255, 255, 0}, true};      // swing
+            // portal ukuran
+            case 99:   return {{0, 255, 100}, true};      // besar
+            case 101:  return {{255, 80, 255}, true};     // kecil
+            // portal kecepatan
+            case 200:  return {{255, 255, 0}, true};
+            case 201:  return {{0, 170, 255}, true};
+            case 202:  return {{0, 255, 70}, true};
+            case 203:  return {{255, 80, 255}, true};
+            case 1334: return {{255, 60, 60}, true};
+            // teleport, mirror, dual
+            case 747:  return {{0, 150, 255}, true};
+            case 45:   return {{255, 140, 0}, true};
+            case 46:   return {{0, 150, 255}, true};
+            case 286:  return {{255, 140, 0}, true};
+            case 287:  return {{0, 150, 255}, true};
+            default:   return {{0, 255, 255}, false};
+        }
+    }
+
+    // tekstur kotak putih kecil untuk partikel (dibuat sendiri, tanpa file gambar)
+    CCTexture2D* squareTexture() {
+        static Ref<CCTexture2D> texture = [] {
+            unsigned char data[4 * 4 * 4];
+            std::memset(data, 255, sizeof(data));
+            auto tex = new CCTexture2D();
+            tex->initWithData(data, kCCTexture2DPixelFormat_RGBA8888, 4, 4, CCSize(4.f, 4.f));
+            tex->autorelease();
+            return Ref<CCTexture2D>(tex);
+        }();
+        return texture;
+    }
+
+    CCParticleSystemQuad* makeParticles(ccColor3B color, bool stream) {
+        const int total = stream ? 80 : 40;
+        auto p = CCParticleSystemQuad::createWithTotalParticles(total);
+        if (!p) return nullptr;
+
+        p->setTexture(squareTexture());
+        p->setEmitterMode(kCCParticleModeGravity);
+        p->setPositionType(kCCPositionTypeFree);
+        p->setBlendAdditive(true);
+        p->setAutoRemoveOnFinish(true);
+
+        const float r = color.r / 255.f;
+        const float g = color.g / 255.f;
+        const float b = color.b / 255.f;
+        p->setStartColor(ccc4f(r, g, b, 1.f));
+        p->setStartColorVar(ccc4f(0.f, 0.f, 0.f, 0.f));
+        p->setEndColor(ccc4f(r, g, b, 0.f));
+        p->setEndColorVar(ccc4f(0.f, 0.f, 0.f, 0.f));
+
+        p->setGravity(ccp(0.f, 0.f));
+        p->setAngle(90.f);
+        p->setAngleVar(360.f);
+
+        if (stream) {
+            // portal: partikel terus muncul di sekitar portal selama 3 detik
+            p->setDuration(3.f);
+            p->setEmissionRate(total / 1.2f);
+            p->setLife(1.2f);
+            p->setLifeVar(0.4f);
+            p->setSpeed(10.f);
+            p->setSpeedVar(8.f);
+            p->setStartSize(4.f);
+            p->setStartSizeVar(1.5f);
+            p->setEndSize(2.f);
+            p->setPosVar(ccp(14.f, 20.f));
+        } else {
+            // pad/orb: ledakan singkat
+            p->setDuration(0.12f);
+            p->setEmissionRate(total / 0.12f);
+            p->setLife(0.55f);
+            p->setLifeVar(0.2f);
+            p->setSpeed(70.f);
+            p->setSpeedVar(35.f);
+            p->setStartSize(5.f);
+            p->setStartSizeVar(1.5f);
+            p->setEndSize(2.f);
+            p->setPosVar(ccp(5.f, 5.f));
+        }
+
+        p->setSourcePosition(ccp(0.f, 0.f));
+        return p;
+    }
+}
 
 class $modify(EffectPreviewUI, EditorUI) {
     struct Fields {
@@ -125,7 +249,14 @@ class $modify(EffectPreviewUI, EditorUI) {
         // 1) efek kilau bawaan GD (dipakai pad dan orb)
         obj->playShineEffect();
 
-        // 2) partikel bawaan objek, kalau sudah dibuat GD
+        // 2) partikel perkiraan buatan mod ini (warna menurut jenis objek)
+        const auto look = lookFor(obj->m_objectID);
+        if (auto burst = makeParticles(look.color, look.stream)) {
+            burst->setPosition(obj->getPosition());
+            m_editorLayer->m_objectLayer->addChild(burst, 300);
+        }
+
+        // 3) partikel bawaan objek, kalau sudah dibuat GD
         if (auto particle = obj->m_particle) {
             if (!particle->getParent()) {
                 m_editorLayer->m_objectLayer->addChild(particle, 200);
