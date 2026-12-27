@@ -2,14 +2,18 @@
 #include <Geode/modify/EditorUI.hpp>
 #include <algorithm>
 #include <cmath>
-#include <cstring>
 
 using namespace geode::prelude;
+
+// Effect Preview v0.4.0 - manual, selected-object preview.
+// This version intentionally previews only effects that GD has already
+// created for the selected GameObject. It does not alter the object's
+// saved Extra / No Particle setting.
 
 class $modify(EffectPreviewUI, EditorUI) {
     struct Fields {
         CCMenuItemSpriteExtra* m_button = nullptr;
-        CCPoint m_offset = {0.f, 0.f};   // posisi tombol relatif terhadap tombol Copy
+        CCPoint m_offset = {0.f, 0.f};
         float m_copyBaseScale = 1.f;
         float m_lastScale = -1.f;
     };
@@ -24,8 +28,6 @@ class $modify(EffectPreviewUI, EditorUI) {
         if (!m_copyBtn || !m_pasteBtn || !m_editSpecialBtn) return;
         if (!m_copyBtn->getParent()) return;
 
-        // satu kolom di kiri tombol Copy, dua baris di bawah Edit Extras
-        // (baris pertama di bawahnya dipakai mod Object Aligner)
         const float pitchX = m_pasteBtn->getPositionX() - m_copyBtn->getPositionX();
         const float pitchY = m_copyBtn->getPositionY() - m_editSpecialBtn->getPositionY();
         const CCPoint pos = {
@@ -34,12 +36,14 @@ class $modify(EffectPreviewUI, EditorUI) {
         };
 
         auto label = CCLabelBMFont::create("Effect\nPreview", "bigFont.fnt");
+        if (!label) return;
         label->setAlignment(kCCTextAlignmentCenter);
         label->setScale(0.22f);
 
         auto sprite = EditorButtonSprite::create(
             label, EditorBaseColor::Green, EditorBaseSize::Normal
         );
+        if (!sprite) return;
 
         const float target = m_copyBtn->getScaledContentSize().width;
         if (target > 0.f && sprite->getContentSize().width > 0.f) {
@@ -49,9 +53,11 @@ class $modify(EffectPreviewUI, EditorUI) {
         auto button = CCMenuItemSpriteExtra::create(
             sprite, this, menu_selector(EffectPreviewUI::onPreview)
         );
+        if (!button) return;
         button->setID("effect-preview-button"_spr);
 
         auto menu = CCMenu::create();
+        if (!menu) return;
         menu->setPosition({0.f, 0.f});
         menu->addChild(button);
         this->addChild(menu, 100);
@@ -64,13 +70,11 @@ class $modify(EffectPreviewUI, EditorUI) {
         this->syncPreviewButton(0.f);
     }
 
-    // tombol ikut tampil/hilang/bergeser bersama tombol Copy
     void syncPreviewButton(float) {
         auto button = m_fields->m_button;
         if (!button || !m_copyBtn) return;
 
         auto parent = m_copyBtn->getParent();
-
         bool visible = parent != nullptr;
         for (CCNode* node = m_copyBtn; node && visible; node = node->getParent()) {
             if (!node->isVisible()) visible = false;
@@ -81,7 +85,6 @@ class $modify(EffectPreviewUI, EditorUI) {
         const float base = m_fields->m_copyBaseScale;
         const float rawRatio = base > 0.f ? m_copyBtn->getScale() / base : 1.f;
         const float ratio = std::min(1.f, rawRatio);
-
         const CCPoint targetInParent = m_copyBtn->getPosition() + m_fields->m_offset * ratio;
         button->setPosition(this->convertToNodeSpace(parent->convertToWorldSpace(targetInParent)));
 
@@ -98,56 +101,64 @@ class $modify(EffectPreviewUI, EditorUI) {
     void onPreview(CCObject*) {
         auto selected = this->getSelectedObjects();
         if (!selected || selected->count() == 0) {
-            Notification::create("Select a pad, orb or portal first", NotificationIcon::Warning)->show();
+            Notification::create("Select one object first", NotificationIcon::Warning)->show();
+            return;
+        }
+        if (selected->count() != 1) {
+            Notification::create("Select only one object for manual preview", NotificationIcon::Warning)->show();
             return;
         }
 
-        int count = 0;
-        std::string summary;
-        for (auto obj : CCArrayExt<GameObject*>(selected)) {
-            count++;
-            this->previewObject(obj);
-
-            if (count <= 4) {
-                if (!summary.empty()) summary += " | ";
-                summary += fmt::format(
-                    "id{} P:{} S:{}",
-                    obj->m_objectID,
-                    obj->m_particle ? "ada" : "tidak",
-                    obj->m_hasParticles ? "ya" : "tidak"
-                );
-            }
+        auto obj = static_cast<GameObject*>(selected->objectAtIndex(0));
+        if (!obj) {
+            Notification::create("Selected object is invalid", NotificationIcon::Warning)->show();
+            return;
         }
 
-        Notification::create(
-            fmt::format("{} objek -> {}", count, summary),
-            NotificationIcon::Success
-        )->show();
+        this->previewObject(obj);
     }
 
     void previewObject(GameObject* obj) {
-        // catat data objek ke log Geode, untuk membantu menyempurnakan mod ini
+        if (!m_editorLayer || !m_editorLayer->m_objectLayer) return;
+
         log::info(
-            "[EffectPreview] id={} type={} hasParticles={} particle={} particleString='{}' children={}",
+            "[EffectPreview] id={} type={} noParticles={} hasParticles={} particle={} particleString='{}'",
             obj->m_objectID,
             static_cast<int>(obj->m_objectType),
+            obj->m_hasNoParticles,
             obj->m_hasParticles,
             obj->m_particle != nullptr,
-            obj->m_particleString,
-            obj->getChildrenCount()
+            obj->m_particleString
         );
 
-        // 1) efek kilau bawaan GD (dipakai pad dan orb)
+        // GD's native shine effect, used by interactive objects such as orbs/pads.
         obj->playShineEffect();
 
-        // 2) partikel BAWAAN GD milik objek, kalau sudah dibuat GD
+        // Replay the native particle system only when GD has already instantiated it.
+        // Do not temporarily clear m_hasNoParticles: doing so here would not recreate
+        // the original particle definition and could change the object's editor state.
         if (auto particle = obj->m_particle) {
-            if (!particle->getParent()) {
+            if (particle->getParent() != m_editorLayer->m_objectLayer) {
+                if (particle->getParent()) particle->removeFromParentAndCleanup(false);
                 m_editorLayer->m_objectLayer->addChild(particle, 200);
             }
-            particle->setPosition(obj->getPosition());
+            particle->setPosition(obj->getPosition() + obj->m_particleOffset);
             particle->setVisible(true);
             particle->resetSystem();
+            Notification::create("Native particle previewed", NotificationIcon::Success)->show();
+            return;
+        }
+
+        if (obj->m_hasNoParticles) {
+            Notification::create(
+                "No Particle is enabled; this object has no cached particle to replay yet",
+                NotificationIcon::Warning
+            )->show();
+        } else {
+            Notification::create(
+                "Shine preview played. GD has no cached particle for this object",
+                NotificationIcon::Info
+            )->show();
         }
     }
 };
