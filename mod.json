@@ -1,18 +1,49 @@
 {
-  "geode": "6.0.0",
-  "gd": {
-    "win": "2.2091",
-    "android": "2.2091",
-    "mac": "2.2091"
-  },
-  "id": "razaksmileid.effect-preview",
-  "name": "Effect Preview",
-  "version": "v0.4.0",
-  "developer": "RazakSmileID",
-  "description": "Manually preview native shine and cached particle effects for one selected object in the editor.",
-  "tags": [
-    "editor",
-    "utility",
-    "interface"
-  ]
+	"geode": "6.0.0",
+	"gd": {
+		"win": "2.2091",
+		"android": "2.2091",
+		"mac": "2.2091"
+	},
+	"id": "razaksmileid.effect-preview",
+	"name": "Effect Preview",
+	"version": "v0.4.0",
+	"developer": "RazakSmileID",
+	"description": "Shows the effects of pads, orbs and portals right in the editor, using the game's own effects. <cr>Early test version.</c>",
+	"tags": [
+		"editor",
+		"utility",
+		"interface"
+	],
+	"settings": {
+		"auto-preview": {
+			"type": "bool",
+			"name": "Auto preview",
+			"description": "Automatically apply the effects to every pad, orb and portal in the editor.",
+			"default": true
+		},
+		"use-particles": {
+			"type": "bool",
+			"name": "Method 1: object particles",
+			"description": "Show the particles that the game already created for each object.",
+			"default": true
+		},
+		"use-activate": {
+			"type": "bool",
+			"name": "Method 2: activate objects",
+			"description": "Activate objects like the game does while playing. Can look odd on some objects.",
+			"default": true
+		},
+		"shine-interval": {
+			"type": "float",
+			"name": "Method 3: shine interval",
+			"description": "Replay the game's shine effect every N seconds. 0 = off.",
+			"default": 2.0,
+			"min": 0.0,
+			"max": 10.0,
+			"control": {
+				"slider": true
+			}
+		}
+	}
 }
